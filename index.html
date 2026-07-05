@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>포모도로 + 할일</title>
+<style>
+  :root {
+    --bg: #1a1b26;
+    --panel: #232436;
+    --accent: #f7768e;
+    --accent-break: #7aa2f7;
+    --text: #c0caf5;
+    --muted: #565f89;
+    --done: #414868;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    color: var(--text);
+    padding: 20px;
+  }
+  .app {
+    width: 380px;
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  h1 {
+    font-size: 15px;
+    text-align: center;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 20px;
+  }
+  .modes {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .mode-btn {
+    background: transparent;
+    border: 1px solid var(--muted);
+    color: var(--muted);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-btn.active {
+    color: var(--bg);
+    font-weight: 600;
+  }
+  .mode-btn.active[data-mode="work"] { background: var(--accent); border-color: var(--accent); }
+  .mode-btn.active[data-mode="short"] { background: var(--accent-break); border-color: var(--accent-break); }
+  .mode-btn.active[data-mode="long"] { background: var(--accent-break); border-color: var(--accent-break); }
+
+  .timer {
+    text-align: center;
+    font-size: 72px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    margin: 10px 0 24px;
+    letter-spacing: 2px;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 28px;
+  }
+  .controls button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  .controls button:active { transform: scale(0.96); }
+  #startPause { background: var(--accent); color: #1a1b26; }
+  #reset { background: var(--done); color: var(--text); }
+
+  .divider {
+    height: 1px;
+    background: rgba(255,255,255,0.08);
+    margin: 0 0 20px;
+  }
+
+  .todo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .todo-header h2 {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .todo-count { font-size: 12px; color: var(--muted); }
+
+  .todo-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  #todoInput {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  #todoInput:focus { outline: 1px solid var(--accent); }
+  #addTodo {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    padding: 0 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .todo-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .todo-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 14px;
+  }
+  .todo-list li .check {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--muted);
+    border-radius: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .todo-list li.done .check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+  .todo-list li.done .label {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .todo-list li .label {
+    flex: 1;
+    word-break: break-word;
+  }
+  .todo-list li .del {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 2px 6px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .todo-list li:hover .del { opacity: 1; }
+  .empty-hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 20px 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>포모도로 &amp; 할일</h1>
+
+  <div class="modes">
+    <button class="mode-btn" data-mode="work">집중 25분</button>
+    <button class="mode-btn" data-mode="short">짧은 휴식 5분</button>
+    <button class="mode-btn" data-mode="long">긴 휴식 15분</button>
+  </div>
+
+  <div class="timer" id="timerDisplay">25:00</div>
+
+  <div class="controls">
+    <button id="startPause">시작</button>
+    <button id="reset">리셋</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="todo-header">
+    <h2>오늘 할 일</h2>
+    <span class="todo-count" id="todoCount"></span>
+  </div>
+  <div class="todo-input-row">
+    <input id="todoInput" type="text" placeholder="할 일을 입력하고 Enter" maxlength="200">
+    <button id="addTodo">추가</button>
+  </div>
+  <ul class="todo-list" id="todoList"></ul>
+</div>
+
+<script>
+(function () {
+  const DURATIONS = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
+  let mode = 'work';
+  let remaining = DURATIONS[mode];
+  let running = false;
+  let intervalId = null;
+
+  const timerDisplay = document.getElementById('timerDisplay');
+  const startPauseBtn = document.getElementById('startPause');
+  const resetBtn = document.getElementById('reset');
+  const modeBtns = document.querySelectorAll('.mode-btn');
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function render() {
+    timerDisplay.textContent = formatTime(remaining);
+    document.title = `${formatTime(remaining)} - ${mode === 'work' ? '집중 중' : '휴식 중'}`;
+    startPauseBtn.textContent = running ? '일시정지' : '시작';
+    modeBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
+  }
+
+  function tick() {
+    if (remaining > 0) {
+      remaining--;
+      render();
+    } else {
+      clearInterval(intervalId);
+      running = false;
+      render();
+      notifyDone();
+    }
+  }
+
+  function notifyDone() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch (e) {}
+    if (Notification && Notification.permission === 'granted') {
+      new Notification(mode === 'work' ? '집중 시간 끝! 쉬어가세요.' : '휴식 끝! 다시 집중해볼까요.');
+    }
+  }
+
+  function setMode(newMode) {
+    mode = newMode;
+    remaining = DURATIONS[mode];
+    running = false;
+    clearInterval(intervalId);
+    render();
+  }
+
+  startPauseBtn.addEventListener('click', () => {
+    running = !running;
+    if (running) {
+      intervalId = setInterval(tick, 1000);
+    } else {
+      clearInterval(intervalId);
+    }
+    render();
+  });
+
+  resetBtn.addEventListener('click', () => {
+    running = false;
+    clearInterval(intervalId);
+    remaining = DURATIONS[mode];
+    render();
+  });
+
+  modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  if (window.Notification && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  render();
+
+  // --- Todo list ---
+  const STORAGE_KEY = 'pomodoro-todo-widget:todos';
+  const todoInput = document.getElementById('todoInput');
+  const addTodoBtn = document.getElementById('addTodo');
+  const todoList = document.getElementById('todoList');
+  const todoCount = document.getElementById('todoCount');
+
+  function loadTodos() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveTodos(todos) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+  }
+
+  let todos = loadTodos();
+
+  function renderTodos() {
+    todoList.innerHTML = '';
+    if (todos.length === 0) {
+      const hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = '아직 할 일이 없어요. 하나 추가해보세요!';
+      todoList.appendChild(hint);
+    }
+    todos.forEach((todo, idx) => {
+      const li = document.createElement('li');
+      if (todo.done) li.classList.add('done');
+
+      const check = document.createElement('div');
+      check.className = 'check';
+      check.textContent = todo.done ? '✓' : '';
+      check.addEventListener('click', () => {
+        todos[idx].done = !todos[idx].done;
+        saveTodos(todos);
+        renderTodos();
+      });
+
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = todo.text;
+
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.addEventListener('click', () => {
+        todos.splice(idx, 1);
+        saveTodos(todos);
+        renderTodos();
+      });
+
+      li.appendChild(check);
+      li.appendChild(label);
+      li.appendChild(del);
+      todoList.appendChild(li);
+    });
+
+    const doneCount = todos.filter(t => t.done).length;
+    todoCount.textContent = todos.length ? `${doneCount}/${todos.length} 완료` : '';
+  }
+
+  function addTodo() {
+    const text = todoInput.value.trim();
+    if (!text) return;
+    todos.push({ text, done: false });
+    saveTodos(todos);
+    todoInput.value = '';
+    renderTodos();
+  }
+
+  addTodoBtn.addEventListener('click', addTodo);
+  todoInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addTodo();
+  });
+
+  renderTodos();
+})();
+</script>
+</body>
+</html>
